@@ -172,17 +172,20 @@ body {
 .photo-label { font-size: 11.5px; color: #222; margin-bottom: 2px; }
 .photo-box {
   flex: 1;
-  min-height: 112px;
+  height: 120px; /* Fixed height so the image knows how tall to be */
   border: 1.5px solid #aa3333;
   display: flex;
   align-items: center;
   justify-content: center;
-  text-align: center;
-  font-family: Georgia, "Times New Roman", serif;
-  font-size: 17px;
-  line-height: 1.2;
-  color: #222;
+  overflow: hidden; /* Prevents image corners from poking outside the border */
   background: #fafafa;
+}
+
+.photo-box img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover; /* Use 'contain' instead if you don't want the edges cropped */
+  display: block;
 }
 
 .answer-subbar { border-top: 1px solid #8aaed6; }
