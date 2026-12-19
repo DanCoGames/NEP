@@ -2,7 +2,7 @@
 
 A classic, zero-dependency clone of the official NUST Computer Based Entry Test (CBNET) portal for **Mathematics** and **Physics** preparation.
 
-Works **both** directly offline (double-click `index.html`) **and** hosted on GitHub Pages (e.g., `https://dancogames.github.io/cbnet-prep/`) with zero CORS issues because each topic file loads as a `.js` script.
+Works **both** directly offline (double-click `index.html`) **and** hosted on GitHub Pages (e.g., `https://dancogames.github.io/NEP/`) with zero CORS issues because each topic file loads as a `.js` script.
 
 ## Folder Structure
 
