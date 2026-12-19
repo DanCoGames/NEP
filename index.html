@@ -1,0 +1,452 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NUST CBNET — Engineering / CS / BS Math Practice &amp; Test App</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="cbnet-page">
+    <header class="cbnet-topbar">
+      <div class="topbar-left" id="hdrSubject">Physics</div>
+      <div class="topbar-center">Engineering/Computer Science</div>
+      <div class="topbar-right">NUSTXX (SCME0XX)</div>
+    </header>
+
+    <main class="cbnet-frame">
+      <!-- ==================== VIEW 1: MAIN MENU ==================== -->
+      <section id="viewMenu" class="view active">
+        <div class="subbar">
+          <div class="subbar-left">CBNET Test Configuration : <span class="blue-text">Main Menu</span></div>
+          <div class="subbar-right">Total Questions in Bank: <span class="blue-text" id="totalBankCount">0</span></div>
+        </div>
+
+        <div class="menu-body">
+          <div class="menu-grid">
+            <div class="config-box">
+              <div class="config-box-title">1. Mode &amp; Subject Selection</div>
+              <div class="config-box-inner">
+                <div class="field-group">
+                  <div class="field-label">Select Mode:</div>
+                  <label class="radio-line">
+                    <input type="radio" name="testMode" value="test" checked />
+                    <span><strong>Test Mode (Custom Time)</strong> &mdash; Strict timer, answers hidden until finish</span>
+                  </label>
+                  <label class="radio-line">
+                    <input type="radio" name="testMode" value="practice" />
+                    <span><strong>Practice Mode</strong> &mdash; Untimed, instant Check Answer feedback</span>
+                  </label>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="selectSubject">Select Subject:</label>
+                  <select id="selectSubject" class="cbnet-select">
+                    <option value="Both">Both (Physics &amp; Mathematics)</option>
+                    <option value="Mathematics">Mathematics</option>
+                    <option value="Physics">Physics</option>
+                  </select>
+                </div>
+
+                <div class="field-group">
+                  <label class="field-label" for="selectTopic">Filter Topic:</label>
+                  <select id="selectTopic" class="cbnet-select">
+                    <option value="ALL">All Topics</option>
+                  </select>
+                </div>
+
+                <div class="field-group" id="durationGroup">
+                  <label class="field-label" for="inputDuration">Custom Test Duration (Minutes):</label>
+                  <input type="number" id="inputDuration" class="cbnet-num" value="30" min="1" max="300" />
+                </div>
+              </div>
+            </div>
+
+            <div class="config-box">
+              <div class="config-box-title">2. Difficulty Mix Builder</div>
+              <div class="config-box-inner">
+                <p class="mix-hint">Choose how many questions of each difficulty to randomly pull:</p>
+                <div class="diff-row">
+                  <label for="countEasy"><strong>Easy</strong> (<span id="availEasy">0</span> available):</label>
+                  <input type="number" id="countEasy" class="cbnet-num" value="10" min="0" />
+                </div>
+                <div class="diff-row">
+                  <label for="countMedium"><strong>Medium</strong> (<span id="availMedium">0</span> available):</label>
+                  <input type="number" id="countMedium" class="cbnet-num" value="10" min="0" />
+                </div>
+                <div class="diff-row">
+                  <label for="countHard"><strong>Hard</strong> (<span id="availHard">0</span> available):</label>
+                  <input type="number" id="countHard" class="cbnet-num" value="5" min="0" />
+                </div>
+
+                <div class="selected-total-line">
+                  Selected Total: <span class="blue-text" id="selectedTotalCount">25</span> MCQs
+                </div>
+
+                <div class="quick-btn-row">
+                  <button type="button" id="btnSelectAll" class="bevel-btn">Select All Available</button>
+                  <button type="button" id="btnQuick25" class="bevel-btn">Quick 25</button>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="topic-builder-wrap">
+            <label class="topic-builder-toggle">
+              <input type="checkbox" id="toggleTopicMix" />
+              <span><strong>Customize exact MCQ count per topic</strong> (overrides Difficulty Mix above)</span>
+            </label>
+            <div id="topicMixPanel" class="topic-mix-panel hidden">
+              <div class="topic-mix-actions">
+                <button type="button" id="btnTopicZero" class="bevel-btn bevel-sm">Clear All (0)</button>
+                <button type="button" id="btnTopicFive" class="bevel-btn bevel-sm">5 per Topic</button>
+                <button type="button" id="btnTopicMax" class="bevel-btn bevel-sm">Max All</button>
+                <span class="topic-mix-sum">Topic Mix Total: <strong id="topicMixTotal">0</strong> MCQs</span>
+              </div>
+              <div id="topicMixList" class="topic-mix-list"></div>
+            </div>
+          </div>
+
+          <div class="start-btn-wrap">
+            <button type="button" id="btnStart" class="cbnet-start-btn">Start Test / Practice</button>
+            <div id="menuError" class="menu-error hidden"></div>
+          </div>
+
+          <div class="bank-note" id="bankNote"></div>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 2: EXAM INTERFACE ==================== -->
+      <section id="viewExam" class="view">
+        <div class="subbar exam-subbar">
+          <div class="subbar-left">
+            Question No : <span class="blue-text" id="examQNum">1 of 25</span>
+            <span id="badgeTopic" class="badge-topic"></span>
+            <span id="badgeSaveState" class="badge-save unsaved">Not Saved</span>
+            <span id="badgeReview" class="badge-review hidden">MARKED FOR REVIEW</span>
+          </div>
+          <div class="subbar-right exam-marks-wrap">
+            <span>Marks: <span class="blue-text">1</span></span>
+            <button type="button" id="btnNavPopup" class="nav-square-btn" title="Open Question Navigator" aria-label="Open Question Navigator">
+              <svg viewBox="0 0 18 18" width="16" height="16">
+                <rect x="1" y="1" width="16" height="16" fill="#3b7be0" stroke="#003399" stroke-width="1"/>
+                <rect x="4" y="4" width="10" height="2" fill="#ffffff"/>
+                <rect x="4" y="8" width="10" height="2" fill="#ffffff"/>
+                <rect x="4" y="12" width="6" height="2" fill="#ffffff"/>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="question-row">
+          <div class="question-col">
+            <div class="q-label">Question</div>
+            <div class="mono-box question-box" id="examQuestionText"></div>
+          </div>
+          <div class="photo-col">
+            <div class="photo-label">Photograph</div>
+            <div class="photo-box">
+              <span>Your<br/>Image<br/>here</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="subbar answer-subbar">
+          <div class="subbar-left">Answer <span class="blue-text">( Please select your correct option )</span></div>
+          <div class="subbar-right practice-check-wrap hidden" id="practiceCheckWrap">
+            <button type="button" id="btnCheckAnswer" class="bevel-btn bevel-sm">Check Answer</button>
+          </div>
+        </div>
+
+        <div class="options-wrap" id="optionsWrap"></div>
+        <div id="practiceFeedback" class="practice-feedback hidden"></div>
+
+        <div class="exam-bottom-bar">
+          <div class="timer-widget">
+            <div class="timer-left">
+              <div class="timer-start">Start Time: <span id="lblStartTime">10:37 AM</span></div>
+              <div class="timer-remaining" id="timerBox">
+                <span class="timer-big" id="lblTimeRemaining">30</span>
+                <span class="timer-unit" id="lblTimeUnit">min</span>
+                <div class="timer-caption" id="lblTimeCaption">Remaining</div>
+              </div>
+            </div>
+            <div class="timer-clock">
+              <svg id="analogClock" viewBox="0 0 60 60" width="46" height="46">
+                <circle cx="30" cy="30" r="27" fill="#fff" stroke="#444" stroke-width="1.8"/>
+                <g id="clockTicks"></g>
+                <line id="clockHour" x1="30" y1="30" x2="30" y2="16" stroke="#222" stroke-width="2.4" stroke-linecap="round"/>
+                <line id="clockMin" x1="30" y1="30" x2="30" y2="10" stroke="#222" stroke-width="1.6" stroke-linecap="round"/>
+                <line id="clockSec" x1="30" y1="30" x2="30" y2="9" stroke="#cc0000" stroke-width="1" stroke-linecap="round"/>
+                <circle cx="30" cy="30" r="2.2" fill="#222"/>
+              </svg>
+            </div>
+          </div>
+
+          <div class="toolbar-buttons">
+            <button type="button" id="tbSave" class="tb-btn tb-save" title="Save selected answer (Shortcut: S)">
+              <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M17 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7l-4-4zm-5 16a3 3 0 1 1 0-6 3 3 0 0 1 0 6zM15 9H5V5h10v4z"/></svg>
+              <span>Save</span>
+            </button>
+            <button type="button" id="tbNext" class="tb-btn tb-blue" title="Next Question (Right Arrow)">
+              <svg viewBox="0 0 24 24" width="22" height="22"><polygon fill="currentColor" points="6,4 20,12 6,20"/></svg>
+              <span>Next</span>
+            </button>
+            <button type="button" id="tbPrev" class="tb-btn tb-blue" title="Previous Question (Left Arrow)">
+              <svg viewBox="0 0 24 24" width="22" height="22"><polygon fill="currentColor" points="18,4 4,12 18,20"/></svg>
+              <span>Prev</span>
+            </button>
+            <button type="button" id="tbReview" class="tb-btn tb-review" title="Mark/Unmark this MCQ for Review (available only after saving)" disabled>
+              <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8l-6-6zm2 16H8v-2h8v2zm0-4H8v-2h8v2zm-3-5V3.5L18.5 9H13z"/></svg>
+              <span>Review</span>
+            </button>
+            <button type="button" id="tbNextSec" class="tb-btn tb-blue" title="Jump to Next Subject Section">
+              <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M14 4l7 7-7 7v-4c-5 0-8.5 1.6-11 5 1-5 4-10 11-11V4z"/></svg>
+              <span>Next<br/>Section</span>
+            </button>
+            <button type="button" id="tbPrevSec" class="tb-btn tb-blue" title="Jump to Previous Subject Section">
+              <svg viewBox="0 0 24 24" width="22" height="22"><path fill="currentColor" d="M10 4L3 11l7 7v-4c5 0 8.5 1.6 11 5-1-5-4-10-11-11V4z"/></svg>
+              <span>Prev<br/>Section</span>
+            </button>
+            <button type="button" id="tbFirst" class="tb-btn tb-blue" title="First Question">
+              <svg viewBox="0 0 24 24" width="22" height="22"><rect x="4" y="5" width="3" height="14" fill="currentColor"/><polygon fill="currentColor" points="19,5 8,12 19,19"/></svg>
+              <span>First</span>
+            </button>
+            <button type="button" id="tbLast" class="tb-btn tb-blue" title="Last Question">
+              <svg viewBox="0 0 24 24" width="22" height="22"><rect x="17" y="5" width="3" height="14" fill="currentColor"/><polygon fill="currentColor" points="5,5 16,12 5,19"/></svg>
+              <span>Last</span>
+            </button>
+            <button type="button" id="tbHelp" class="tb-btn tb-help" title="Help &amp; Shortcuts">
+              <svg viewBox="0 0 24 24" width="22" height="22"><circle cx="12" cy="12" r="9.5" fill="#ffd54f" stroke="#7a5900" stroke-width="1.2"/><text x="12" y="16.5" text-anchor="middle" font-size="13" font-weight="bold" fill="#003399" font-family="Arial">?</text></svg>
+              <span>Help</span>
+            </button>
+          </div>
+        </div>
+
+        <div id="examToast" class="exam-toast hidden"></div>
+
+        <div class="finish-bar">
+          <a href="#" id="linkFinishTest" class="finish-link">Click here to <strong>FINISH</strong> Your Test</a>
+        </div>
+      </section>
+
+      <!-- ==================== VIEW 3: RESULTS SUMMARY ==================== -->
+      <section id="viewResults" class="view">
+        <div class="subbar">
+          <div class="subbar-left">CBNET Result Sheet : <span class="blue-text">Test Summary</span></div>
+          <div class="subbar-right">Completed in: <span class="blue-text" id="resTimeTaken">0m 0s</span></div>
+        </div>
+
+        <div class="results-body">
+          <div class="kpi-strip">
+            <div class="kpi-card"><div class="kpi-val" id="resScore">0 / 0</div><div class="kpi-lbl">Score</div></div>
+            <div class="kpi-card"><div class="kpi-val" id="resPercent">0%</div><div class="kpi-lbl">Percentage</div></div>
+            <div class="kpi-card"><div class="kpi-val" id="resAccuracy">0%</div><div class="kpi-lbl">Accuracy</div></div>
+            <div class="kpi-card"><div class="kpi-val green-txt" id="resCorrect">0</div><div class="kpi-lbl">Correct</div></div>
+            <div class="kpi-card"><div class="kpi-val red-txt" id="resWrong">0</div><div class="kpi-lbl">Incorrect</div></div>
+            <div class="kpi-card"><div class="kpi-val" id="resUnanswered">0</div><div class="kpi-lbl">Unanswered</div></div>
+            <div class="kpi-card"><div class="kpi-val amber-txt" id="resMarked">0</div><div class="kpi-lbl">Marked Review</div></div>
+          </div>
+
+          <h3 class="res-heading">Subject &amp; Topic Breakdown</h3>
+          <table class="cbnet-table" id="resBreakdownTable">
+            <thead>
+              <tr>
+                <th>Subject</th>
+                <th>Topic</th>
+                <th>Total</th>
+                <th>Correct</th>
+                <th>Incorrect</th>
+                <th>Unanswered</th>
+                <th>Accuracy</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+
+          <div class="res-filter-bar">
+            <h3 class="res-heading" style="margin:0;">Question Review</h3>
+            <div class="filter-pills">
+              <button type="button" class="pill active" data-filter="all">All</button>
+              <button type="button" class="pill" data-filter="review">Marked for Review</button>
+              <button type="button" class="pill" data-filter="wrong">Incorrect</button>
+              <button type="button" class="pill" data-filter="correct">Correct</button>
+              <button type="button" class="pill" data-filter="unanswered">Unanswered</button>
+            </div>
+          </div>
+          <div id="resReviewList" class="res-review-list"></div>
+
+          <div class="res-actions">
+            <button type="button" id="btnPrintResults" class="bevel-btn">Print Results</button>
+            <button type="button" id="btnBackToMenu" class="cbnet-start-btn" style="padding:8px 22px;font-size:14px;">Back to Main Menu</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="cbnet-footer">
+      <span class="footer-red">This is the most accurate representation of NUST (CBNET) .</span>
+      <a href="https://www.youtube.com/@dancogames12332" target="_blank" rel="noopener noreferrer" style="color: red;">SUPPORT</a>
+      <a href="#" id="linkGoMain">Go to Main Page</a> |
+      <a href="#" id="linkAdmin">Settings</a>
+    </footer>
+  </div>
+
+  <!-- QUESTION NAVIGATOR POPUP -->
+  <div id="modalNav" class="modal-overlay hidden">
+    <div class="modal-box modal-wide">
+      <div class="modal-header">
+        <span>Question Navigator</span>
+        <button type="button" class="modal-close" data-close="modalNav">&times;</button>
+      </div>
+      <div class="modal-body">
+        <div class="nav-legend">
+          <span class="leg-item"><i class="leg-swatch sw-saved"></i> Saved (<b id="legSaved">0</b>)</span>
+          <span class="leg-item"><i class="leg-swatch sw-review"></i> Saved &amp; Review (<b id="legReview">0</b>)</span>
+          <span class="leg-item"><i class="leg-swatch sw-unsaved"></i> Unsaved / Unanswered (<b id="legUnsaved">0</b>)</span>
+          <span class="leg-item"><i class="leg-swatch sw-current"></i> Current</span>
+        </div>
+        <div id="navGridContainer" class="nav-grid-container"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- HELP MODAL -->
+  <div id="modalHelp" class="modal-overlay hidden">
+    <div class="modal-box">
+      <div class="modal-header">
+        <span>CBNET Instructions &amp; Shortcuts</span>
+        <button type="button" class="modal-close" data-close="modalHelp">&times;</button>
+      </div>
+      <div class="modal-body help-body">
+        <p><strong>Important Save &rarr; Review Rule:</strong></p>
+        <ul>
+          <li>Selecting a radio option alone does <strong>not</strong> save it.</li>
+          <li>Click <strong>Save</strong> to lock in your selected option for that MCQ.</li>
+          <li>The <strong>Review</strong> button is <strong>only enabled after saving</strong> that MCQ (with no unsaved changes pending).</li>
+          <li>If you change your selected option after saving, <strong>Review</strong> disables until you click <strong>Save</strong> again.</li>
+          <li>In Test Mode, only <strong>saved</strong> answers are graded when you finish.</li>
+        </ul>
+        <p><strong>Keyboard Shortcuts:</strong></p>
+        <ul>
+          <li><code>1–4</code> or <code>A–D</code> &mdash; Select option</li>
+          <li><code>S</code> &mdash; Save current answer</li>
+          <li><code>R</code> &mdash; Toggle Review (when enabled)</li>
+          <li><code>&larr;</code> / <code>&rarr;</code> &mdash; Previous / Next question</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ADMIN MODAL (password: admin123) -->
+  <div id="modalAdmin" class="modal-overlay hidden">
+    <div class="modal-box modal-wide">
+      <div class="modal-header">
+        <span>Settings &mdash; Question Bank Manager</span>
+        <button type="button" class="modal-close" data-close="modalAdmin">&times;</button>
+      </div>
+      <div class="modal-body">
+        
+
+        <div id="adminPanel">
+          <div class="admin-tabs">
+            <button type="button" class="tab-btn active" data-tab="tabImport">Bulk Import JSON</button>
+            <button type="button" class="tab-btn" data-tab="tabSingle">Add Single MCQ</button>
+            <button type="button" class="tab-btn" data-tab="tabManage">Manage Bank</button>
+          </div>
+
+          <div id="tabImport" class="tab-pane active">
+            <p class="small-note">Upload a <code>.json</code> file or paste a JSON array. Imported MCQs save to browser <code>localStorage</code> immediately, or click <strong>Download as GitHub .js File</strong> to drop directly into your GitHub <code>data/</code> folder.</p>
+            <div class="import-defaults">
+              <label>Default Subject:
+                <select id="impSubject" class="cbnet-select-sm">
+                  <option value="Mathematics">Mathematics</option>
+                  <option value="Physics">Physics</option>
+                </select>
+              </label>
+              <label>Default Topic:
+                <input type="text" id="impTopic" class="cbnet-text-sm" placeholder="e.g., Quadratic Equations" />
+              </label>
+              <label>Default Difficulty:
+                <select id="impDiff" class="cbnet-select-sm">
+                  <option value="Easy">Easy</option>
+                  <option value="Medium" selected>Medium</option>
+                  <option value="Hard">Hard</option>
+                </select>
+              </label>
+            </div>
+            <div style="margin:8px 0;">
+              <input type="file" id="impFile" accept=".json" />
+            </div>
+            <textarea id="impJsonText" class="admin-textarea" placeholder='[{"question":"...","options":["A","B","C","D"],"answer":0,"subject":"Mathematics","topic":"...","difficulty":"Medium"}]'></textarea>
+            <div class="quick-btn-row" style="margin-top:8px;">
+              <button type="button" id="btnDoImport" class="cbnet-start-btn" style="padding:6px 14px;font-size:13px;">Import into Browser</button>
+              <button type="button" id="btnDownloadJs" class="bevel-btn">Download as GitHub .js File</button>
+            </div>
+            <div id="impStatus" class="admin-status"></div>
+          </div>
+
+          <div id="tabSingle" class="tab-pane">
+            <div class="single-grid">
+              <label>Subject:
+                <select id="sSubject" class="cbnet-select-sm">
+                  <option value="Mathematics">Mathematics</option>
+                  <option value="Physics">Physics</option>
+                </select>
+              </label>
+              <label>Topic:
+                <input type="text" id="sTopic" class="cbnet-text-sm" placeholder="Topic name" />
+              </label>
+              <label>Difficulty:
+                <select id="sDiff" class="cbnet-select-sm">
+                  <option value="Easy">Easy</option>
+                  <option value="Medium" selected>Medium</option>
+                  <option value="Hard">Hard</option>
+                </select>
+              </label>
+            </div>
+            <label class="blk-label">Question Text:
+              <textarea id="sQuestion" class="admin-textarea" style="height:70px;"></textarea>
+            </label>
+            <div class="opts-input-grid">
+              <input type="text" id="sOpt0" class="cbnet-text-sm" placeholder="Option A" />
+              <input type="text" id="sOpt1" class="cbnet-text-sm" placeholder="Option B" />
+              <input type="text" id="sOpt2" class="cbnet-text-sm" placeholder="Option C" />
+              <input type="text" id="sOpt3" class="cbnet-text-sm" placeholder="Option D" />
+            </div>
+            <label style="display:inline-block;margin:8px 0;">Correct Option:
+              <select id="sAnswer" class="cbnet-select-sm">
+                <option value="0">A</option>
+                <option value="1">B</option>
+                <option value="2">C</option>
+                <option value="3">D</option>
+              </select>
+            </label>
+            <div>
+              <button type="button" id="btnAddSingle" class="cbnet-start-btn" style="padding:6px 14px;font-size:13px;">Save Single MCQ</button>
+              <span id="singleStatus" class="admin-status"></span>
+            </div>
+          </div>
+
+          <div id="tabManage" class="tab-pane">
+            <div id="manageSummary"></div>
+            <div class="quick-btn-row" style="margin-top:12px;">
+              <button type="button" id="btnExportJson" class="bevel-btn">Export Full Bank (.json)</button>
+              <button type="button" id="btnExportFullJs" class="bevel-btn">Export Full Bank (.js)</button>
+              <button type="button" id="btnClearCustom" class="bevel-btn danger-btn">Clear Browser-Imported MCQs</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+<!-- DATA FILES (Load bank-loader first, then any topic files) -->
+  <script src="data/bank-loader.js"></script>
+  <script src="data/math.js"></script>
+  <script src="data/physics.js"></script>
+ 
+  
+  <script src="app.js"></script>
+</body>
+</html>
