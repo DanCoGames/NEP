@@ -2,7 +2,9 @@
   "use strict";
 
   const CUSTOM_KEY = "cbnet_custom_mcqs_v1";
-  const ADMIN_PASS = "admin123";
+ 
+
+  
   const LETTERS = ["A", "B", "C", "D"];
 
   let BUILTIN_BANK = [];
@@ -12,13 +14,36 @@
   let exam = null;
   let timerInterval = null;
   let clockInterval = null;
-  let adminUnlocked = false;
+
   let toastTimer = null;
 
   const $ = (id) => document.getElementById(id);
 
+ const HIDDEN_KEY = "cbnet_hidden_builtin_v1";
+
+  function getHiddenBuiltins() {
+    try {
+      const raw = localStorage.getItem(HIDDEN_KEY);
+      const parsed = raw ? JSON.parse(raw) : [];
+      return Array.isArray(parsed) ? parsed : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveHiddenBuiltins(list) {
+    localStorage.setItem(HIDDEN_KEY, JSON.stringify([...new Set(list)]));
+  }
+
+  function qKey(q) {
+    return `${q.subject}|||${q.topic}|||${q.question}`;
+  }
+
   function loadBanks() {
-    BUILTIN_BANK = Array.isArray(window.CBNET_DATA) ? window.CBNET_DATA.map(normalizeItem).filter(Boolean) : [];
+    const hiddenSet = new Set(getHiddenBuiltins());
+    BUILTIN_BANK = Array.isArray(window.CBNET_DATA)
+      ? window.CBNET_DATA.map(normalizeItem).filter(Boolean).filter((q) => !hiddenSet.has(qKey(q)))
+      : [];
     try {
       const raw = localStorage.getItem(CUSTOM_KEY);
       const parsed = raw ? JSON.parse(raw) : [];
@@ -197,9 +222,7 @@
     const parts = metas.map((m) => `${m.count} ${m.label}`);
     if (CUSTOM_BANK.length) parts.push(`${CUSTOM_BANK.length} browser-imported`);
     const summary = parts.length ? parts.join(" + ") : "No data files loaded";
-    $("bankNote").innerHTML =
-      `<strong>Pre-loaded Bank:</strong> Includes <strong>${FULL_BANK.length} MCQs</strong> (${escapeHtml(summary)}). ` +
-      `Commit extra <code>data/*.js</code> files to GitHub anytime, or import JSON via the <strong>Admin</strong> link in the footer (default password: <code>${ADMIN_PASS}</code>).`;
+    
   }
 
   function refreshHeaderSubject(subjText) {
@@ -695,20 +718,12 @@
   }
 
   /* ==================== MODALS & ADMIN ==================== */
+/* ==================== MODALS & SETTINGS ==================== */
   function openModal(id) { $(id).classList.remove("hidden"); }
   function closeModal(id) { $(id).classList.add("hidden"); }
 
   function openAdminModal() {
-    if (adminUnlocked) {
-      $("adminLoginPane").classList.add("hidden");
-      $("adminPanel").classList.remove("hidden");
-      renderManageSummary();
-    } else {
-      $("adminLoginPane").classList.remove("hidden");
-      $("adminPanel").classList.add("hidden");
-      $("adminPassInput").value = "";
-      $("adminLoginErr").classList.add("hidden");
-    }
+    renderManageSummary();
     openModal("modalAdmin");
   }
 
@@ -762,7 +777,12 @@
     URL.revokeObjectURL(url);
   }
 
-  function renderManageSummary() {
+function renderManageSummary() {
+    const prevFilterEl = $("manageFilter");
+    const prevFilter = prevFilterEl ? prevFilterEl.value : "";
+    const prevWrap = $("manageListWrap");
+    const prevScroll = prevWrap ? prevWrap.scrollTop : 0;
+
     const counts = {};
     FULL_BANK.forEach((q) => {
       const k = `${q.subject}|||${q.topic}`;
@@ -773,7 +793,15 @@
       else counts[k].med++;
     });
 
-    let html = `<p class="small-note"><strong>Built-in (data/*.js):</strong> ${BUILTIN_BANK.length} MCQs &nbsp;|&nbsp; <strong>Browser-Imported (localStorage):</strong> ${CUSTOM_BANK.length} MCQs &nbsp;|&nbsp; <strong>Total:</strong> ${FULL_BANK.length}</p>`;
+    const hiddenCount = getHiddenBuiltins().length;
+
+    let html = `<p class="small-note"><strong>Built-in (data/*.js):</strong> ${BUILTIN_BANK.length} MCQs &nbsp;|&nbsp; <strong>Browser-Imported (localStorage):</strong> ${CUSTOM_BANK.length} MCQs &nbsp;|&nbsp; <strong>Total:</strong> ${FULL_BANK.length}`;
+    if (hiddenCount > 0) {
+      html += ` &nbsp;|&nbsp; <strong>Hidden Built-ins:</strong> ${hiddenCount} <button type="button" id="btnRestoreHidden" class="bevel-btn" style="padding:1px 6px; font-size:11px; margin-left:4px;">Restore</button>`;
+    }
+    html += `</p>`;
+
+    // Read-only topic counts (no delete button on topics)
     html += `<table class="cbnet-table"><thead><tr><th>Subject</th><th>Topic</th><th>Easy</th><th>Medium</th><th>Hard</th><th>Total</th></tr></thead><tbody>`;
     Object.values(counts)
       .sort((a, b) => a.subject.localeCompare(b.subject) || a.topic.localeCompare(b.topic))
@@ -781,7 +809,73 @@
         html += `<tr><td>${escapeHtml(r.subject)}</td><td>${escapeHtml(r.topic)}</td><td>${r.easy}</td><td>${r.med}</td><td>${r.hard}</td><td><strong>${r.total}</strong></td></tr>`;
       });
     html += `</tbody></table>`;
+
+    // Individual MCQs — always visible, × button on each question (Custom shown first)
+    const allItems = [
+      ...CUSTOM_BANK.map((q, cIdx) => ({ q, isCustom: true, cIdx })),
+      ...BUILTIN_BANK.map((q) => ({ q, isCustom: false, cIdx: -1 }))
+    ].sort((a, b) =>
+      (a.isCustom === b.isCustom ? 0 : a.isCustom ? -1 : 1) ||
+      a.q.subject.localeCompare(b.q.subject) ||
+      a.q.topic.localeCompare(b.q.topic)
+    );
+
+    html += `<div style="margin-top:10px;">`;
+    html += `<input type="text" id="manageFilter" placeholder="Filter MCQs by subject, topic, difficulty, or question text..." value="${escapeHtml(prevFilter)}" style="width:100%; box-sizing:border-box; margin-bottom:6px; padding:4px 6px;">`;
+    html += `<div id="manageListWrap" style="max-height:240px; overflow-y:auto; border:1px solid #999;">`;
+    html += `<table class="cbnet-table" style="margin:0;"><thead><tr><th>Source</th><th>Topic</th><th>Diff</th><th>Question</th><th style="text-align:center;">Remove</th></tr></thead><tbody>`;
+    allItems.forEach((it, itemIdx) => {
+      const text = it.q.question.length > 90 ? it.q.question.slice(0, 90) + "..." : it.q.question;
+      const searchTxt = `${it.q.subject} ${it.q.topic} ${it.q.difficulty} ${it.q.question}`.toLowerCase();
+      html += `<tr data-search="${escapeHtml(searchTxt)}"><td>${it.isCustom ? "Custom" : "Built-in"}</td><td>${escapeHtml(it.q.topic)}</td><td>${escapeHtml(it.q.difficulty)}</td><td title="${escapeHtml(it.q.question)}">${escapeHtml(text)}</td><td style="text-align:center;"><button type="button" class="btn-del-item" data-item-idx="${itemIdx}" title="Remove this MCQ" style="cursor:pointer; color:#a00; font-weight:bold; padding:0 6px;">&times;</button></td></tr>`;
+    });
+    html += `</tbody></table></div></div>`;
+
     $("manageSummary").innerHTML = html;
+
+    const newWrap = $("manageListWrap");
+    if (newWrap && prevScroll > 0) newWrap.scrollTop = prevScroll;
+
+    const filterInput = $("manageFilter");
+    if (filterInput) {
+      const applyFilter = () => {
+        const term = filterInput.value.trim().toLowerCase();
+        $("manageSummary").querySelectorAll("tr[data-search]").forEach((tr) => {
+          tr.style.display = !term || tr.dataset.search.includes(term) ? "" : "none";
+        });
+      };
+      filterInput.addEventListener("input", applyFilter);
+      if (prevFilter) applyFilter();
+    }
+
+    const restoreBtn = $("btnRestoreHidden");
+    if (restoreBtn) {
+      restoreBtn.addEventListener("click", () => {
+        if (!confirm(`Restore all ${hiddenCount} hidden built-in MCQ(s)?`)) return;
+        localStorage.removeItem(HIDDEN_KEY);
+        loadBanks();
+        if (typeof initMenu === "function") initMenu();
+        renderManageSummary();
+      });
+    }
+
+    $("manageSummary").querySelectorAll(".btn-del-item").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const it = allItems[Number(btn.dataset.itemIdx)];
+        if (!it) return;
+        if (it.isCustom) {
+          if (!confirm(`Delete this browser-imported MCQ?\n\n"${it.q.question.slice(0, 120)}"`)) return;
+          CUSTOM_BANK.splice(it.cIdx, 1);
+          localStorage.setItem(CUSTOM_KEY, JSON.stringify(CUSTOM_BANK));
+        } else {
+          if (!confirm(`Hide this built-in MCQ in this browser?\n(To remove it permanently from GitHub/disk, click Export Full Bank or delete it in data/*.js.)\n\n"${it.q.question.slice(0, 120)}"`)) return;
+          saveHiddenBuiltins([...getHiddenBuiltins(), qKey(it.q)]);
+        }
+        loadBanks();
+        if (typeof initMenu === "function") initMenu();
+        renderManageSummary();
+      });
+    });
   }
 
   function bindEvents() {
@@ -879,22 +973,12 @@
       if (exam && $("viewExam").classList.contains("active") && !confirm("Leave the active test and return to Main Menu?")) return;
       stopTimers(); exam = null; initMenu(); showView("viewMenu");
     });
-    $("linkAdmin").addEventListener("click", (e) => { e.preventDefault(); openAdminModal(); });
+   $("linkAdmin").addEventListener("click", (e) => { e.preventDefault(); openAdminModal(); });
 
-    document.querySelectorAll("[data-close]").forEach((btn) => btn.addEventListener("click", () => closeModal(btn.dataset.close)));
+   document.querySelectorAll("[data-close]").forEach((btn) => btn.addEventListener("click", () => closeModal(btn.dataset.close)));
     document.querySelectorAll(".modal-overlay").forEach((ov) => ov.addEventListener("click", (e) => { if (e.target === ov) ov.classList.add("hidden"); }));
 
-    $("btnAdminLogin").addEventListener("click", () => {
-      if ($("adminPassInput").value === ADMIN_PASS) {
-        adminUnlocked = true;
-        $("adminLoginPane").classList.add("hidden");
-        $("adminPanel").classList.remove("hidden");
-        renderManageSummary();
-      } else {
-        $("adminLoginErr").textContent = "Incorrect password.";
-        $("adminLoginErr").classList.remove("hidden");
-      }
-    });
+ 
 
     document.querySelectorAll(".tab-btn").forEach((tb) => {
       tb.addEventListener("click", () => {

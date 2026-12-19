@@ -10,8 +10,8 @@
   <div class="cbnet-page">
     <header class="cbnet-topbar">
       <div class="topbar-left" id="hdrSubject">Physics</div>
-      <div class="topbar-center">Engineering/Computer Science/BS Mathematics (With Computer Science)</div>
-      <div class="topbar-right">NUST05 (SCME014)</div>
+      <div class="topbar-center">Engineering/Computer Science</div>
+      <div class="topbar-right">NUSTXX (SCME0XX)</div>
     </header>
 
     <main class="cbnet-frame">
@@ -285,9 +285,10 @@
     </main>
 
     <footer class="cbnet-footer">
-      <span class="footer-red">This is just a Sample of Computer Based NUST Entry Test (CBNET) .</span>
+      <span class="footer-red">This is the most accurate representation of NUST (CBNET) .</span>
+      <a href="https://www.youtube.com/@dancogames12332" target="_blank" rel="noopener noreferrer" style="color: red;">SUPPORT</a>
       <a href="#" id="linkGoMain">Go to Main Page</a> |
-      <a href="#" id="linkAdmin">Admin</a>
+      <a href="#" id="linkAdmin">Settings</a>
     </footer>
   </div>
 
@@ -341,20 +342,13 @@
   <div id="modalAdmin" class="modal-overlay hidden">
     <div class="modal-box modal-wide">
       <div class="modal-header">
-        <span>Admin Question Bank Manager</span>
+        <span>Settings &mdash; Question Bank Manager</span>
         <button type="button" class="modal-close" data-close="modalAdmin">&times;</button>
       </div>
       <div class="modal-body">
-        <div id="adminLoginPane">
-          <p>Enter Admin password to import JSON batches, add MCQs, or export GitHub <code>data/*.js</code> files:</p>
-          <div class="admin-login-row">
-            <input type="password" id="adminPassInput" class="cbnet-text" placeholder="Password (default: admin123)" />
-            <button type="button" id="btnAdminLogin" class="bevel-btn">Unlock</button>
-          </div>
-          <div id="adminLoginErr" class="menu-error hidden" style="text-align:left;margin-top:6px;"></div>
-        </div>
+        
 
-        <div id="adminPanel" class="hidden">
+        <div id="adminPanel">
           <div class="admin-tabs">
             <button type="button" class="tab-btn active" data-tab="tabImport">Bulk Import JSON</button>
             <button type="button" class="tab-btn" data-tab="tabSingle">Add Single MCQ</button>
@@ -447,12 +441,12 @@
     </div>
   </div>
 
-  <!-- DATA FILES (Load bank-loader first, then any topic files) -->
+<!-- DATA FILES (Load bank-loader first, then any topic files) -->
   <script src="data/bank-loader.js"></script>
-  <script src="data/math-matrices.js"></script>
-  <script src="data/math-quadratics.js"></script>
-  <script src="data/math-complex.js"></script>
-  <script src="data/physics-starter.js"></script>
+  <script src="data/math.js"></script>
+  <script src="data/physics.js"></script>
+ 
+  
   <script src="app.js"></script>
 </body>
 </html>
