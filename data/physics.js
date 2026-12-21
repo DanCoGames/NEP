@@ -2328,8 +2328,7 @@ window.CBNET_DATA.push(
   {"id": "phys_shm_learn12", "subject": "Physics", "topic": "Simple Harmonic Motion LEARN", "difficulty": "Medium", "question": "At what displacement x in SHM does kinetic energy equal potential energy (K.E. = P.E.)?", "options": ["x = ±x₀ / 2", "x = ±x₀ / √2", "x = ±x₀ / 4", "x = ±x₀ / √3"], "answer": 1},
   {"id": "phys_shm_learn13", "subject": "Physics", "topic": "Simple Harmonic Motion LEARN", "difficulty": "Easy", "question": "In SHM, the exact fractions P.E./E and K.E./E at displacement x (amplitude x₀) are:", "options": ["P.E./E = x²/x₀² and K.E./E = 1 − x²/x₀²", "P.E./E = x/x₀ and K.E./E = 1 − x/x₀", "P.E./E = 1 − x²/x₀² and K.E./E = x²/x₀²", "P.E./E = x₀²/x² and K.E./E = 1 − x₀²/x²"], "answer": 0},
   {"id": "phys_shm_learn14", "subject": "Physics", "topic": "Simple Harmonic Motion LEARN", "difficulty": "Medium", "question": "In SHM, how do velocity v and acceleration a lead displacement x in phase?", "options": ["v leads x by π; a leads x by π/2", "Both lead x by π/2", "v leads x by π/2; a leads x by π", "v lags x by π/2; a leads x by π/2"], "answer": 2},
-  {"id": "phys_shm_learn15", "subject": "Physics", "topic": "Simple Harmonic Motion LEARN", "difficulty": "Medium", "question": "If the displacement of a particle executing SHM oscillates with frequency f, its K.E. and P.E. oscillate with frequency:", "options": ["f / 2", "f", "4f", "2f"], "answer": 3}
-                          ,
+  {"id": "phys_shm_learn15", "subject": "Physics", "topic": "Simple Harmonic Motion LEARN", "difficulty": "Medium", "question": "If the displacement of a particle executing SHM oscillates with frequency f, its K.E. and P.E. oscillate with frequency:", "options": ["f / 2", "f", "4f", "2f"], "answer": 3},
 
 
 
