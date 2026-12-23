@@ -103,16 +103,10 @@ window.CBNET_SUBTOPICS.push(
   {"id": "math_ag_net100", "subject": "Mathematics", "topic": "Analytical Geometry", "subtopic": "Position of Points & Inequalities", "difficulty": "Easy", "question": "The inequality 3x + 2y ≤ 12 represents which region relative to 3x + 2y = 12?", "options": ["Upper half-plane away from origin", "Half-plane containing the origin", "Open region excluding the line", "Only the first quadrant"], "answer": 1}
   ,
 
-//  ██████╗ ██╗  ██╗██╗   ██╗███████╗██╗ ██████╗███████╗
-//  ██╔══██╗██║  ██║╚██╗ ██╔╝██╔════╝██║██╔════╝██╔════╝
-//  ██████╔╝███████║ ╚████╔╝ ███████╗██║██║     ███████╗
-//  ██╔═══╝ ██╔══██║  ╚██╔╝  ╚════██║██║██║     ╚════██║
-//  ██║     ██║  ██║   ██║   ███████║██║╚██████╗███████║
-//  ╚═╝     ╚═╝  ╚═╝   ╚═╝   ╚══════╝╚═╝ ╚═════╝╚══════╝
-//
-//  ████████████████████████████████████████████████████████████████████████████████████
+
+
 //                              PHYSICS SECTION
-//  ████████████████████████████████████████████████████████████████████████████████████
+
 
   {"id": "phys_es_net1", "subject": "Physics", "topic": "Electrostatics", "subtopic": "Charge Quantization & Charging", "difficulty": "Easy", "question": "Which of the following is a valid charge on an isolated oil drop?", "options": ["0.8 × 10⁻¹⁹ C", "2.4 × 10⁻¹⁸ C / 10", "3.2 × 10⁻¹⁹ C", "4.0 × 10⁻²⁰ C"], "answer": 2},
   {"id": "phys_es_net2", "subject": "Physics", "topic": "Electrostatics", "subtopic": "Charge Quantization & Charging", "difficulty": "Easy", "question": "The number of electrons making up 1 C of negative charge is:", "options": ["6.25 × 10¹⁸", "1.6 × 10¹⁹", "6.25 × 10¹⁹", "1.6 × 10¹⁸"], "answer": 0},
