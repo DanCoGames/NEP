@@ -91,6 +91,7 @@
             </div>
           </div>
 
+          <!-- CUSTOMIZE PER CHAPTER / TOPIC -->
           <div class="topic-builder-wrap">
             <label class="topic-builder-toggle">
               <input type="checkbox" id="toggleTopicMix" />
@@ -104,6 +105,27 @@
                 <span class="topic-mix-sum">Topic Mix Total: <strong id="topicMixTotal">0</strong> MCQs</span>
               </div>
               <div id="topicMixList" class="topic-mix-list"></div>
+            </div>
+          </div>
+
+          <!-- CUSTOMIZE PER SUBTOPIC (data/subtopics.js) -->
+          <div class="topic-builder-wrap" style="margin-top:8px;">
+            <label class="topic-builder-toggle">
+              <input type="checkbox" id="toggleSubtopicMix" />
+              <span><strong>Customize exact MCQ count per subtopic</strong> (overrides Topic &amp; Difficulty Mix above) <span class="blue-text">(<span id="subtopicBankCount">0</span> loaded)</span></span>
+            </label>
+            <div id="subtopicMixPanel" class="topic-mix-panel hidden">
+              <div class="topic-mix-actions" style="flex-wrap:wrap;gap:6px;">
+                <select id="subtopicChapterFilter" class="cbnet-select-sm">
+                  <option value="ALL">All Chapters</option>
+                </select>
+                <input type="text" id="subtopicSearch" class="cbnet-text-sm" placeholder="Search subtopic (e.g., inclination, angle)..." style="min-width:210px;" />
+                <button type="button" id="btnSubtopicZero" class="bevel-btn bevel-sm">Clear All (0)</button>
+                <button type="button" id="btnSubtopicFive" class="bevel-btn bevel-sm">5 per Subtopic</button>
+                <button type="button" id="btnSubtopicMax" class="bevel-btn bevel-sm">Max Shown</button>
+                <span class="topic-mix-sum">Subtopic Mix Total: <strong id="subtopicMixTotal">0</strong> MCQs</span>
+              </div>
+              <div id="subtopicMixList" style="max-height:290px;overflow-y:auto;margin-top:8px;"></div>
             </div>
           </div>
 
@@ -147,7 +169,6 @@
             <div class="photo-label">Photograph</div>
             <div class="photo-box">
               <img src="fc028318fd7eb7e633a7cc5f5f200752.jpg" alt="Your description here">
-              
             </div>
           </div>
         </div>
@@ -339,7 +360,7 @@
     </div>
   </div>
 
-  <!-- ADMIN MODAL (password: admin123) -->
+  <!-- ADMIN MODAL -->
   <div id="modalAdmin" class="modal-overlay hidden">
     <div class="modal-box modal-wide">
       <div class="modal-header">
@@ -347,8 +368,6 @@
         <button type="button" class="modal-close" data-close="modalAdmin">&times;</button>
       </div>
       <div class="modal-body">
-        
-
         <div id="adminPanel">
           <div class="admin-tabs">
             <button type="button" class="tab-btn active" data-tab="tabImport">Bulk Import JSON</button>
@@ -442,12 +461,12 @@
     </div>
   </div>
 
-<!-- DATA FILES (Load bank-loader first, then any topic files) -->
+  <!-- DATA FILES (Load bank-loader first, then topic files, then subtopics.js) -->
   <script src="data/bank-loader.js"></script>
   <script src="data/math.js"></script>
   <script src="data/physics.js"></script>
- 
-  
+  <script src="data/subtopics.js"></script>
+
   <script src="app.js"></script>
 </body>
 </html>
