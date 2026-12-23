@@ -2,24 +2,23 @@
   "use strict";
 
   const CUSTOM_KEY = "cbnet_custom_mcqs_v1";
- 
-
-  
+  const HIDDEN_KEY = "cbnet_hidden_builtin_v1";
   const LETTERS = ["A", "B", "C", "D"];
 
   let BUILTIN_BANK = [];
   let CUSTOM_BANK = [];
   let FULL_BANK = [];
+  let SUBTOPIC_BANK = [];
+
+  const subtopicGroups = new Map(); // key -> { key, subject, topic, subtopic, items: [] }
+  const subtopicCounts = new Map(); // key -> selected integer count (persists across filters/search)
 
   let exam = null;
   let timerInterval = null;
   let clockInterval = null;
-
   let toastTimer = null;
 
   const $ = (id) => document.getElementById(id);
-
- const HIDDEN_KEY = "cbnet_hidden_builtin_v1";
 
   function getHiddenBuiltins() {
     try {
@@ -39,6 +38,53 @@
     return `${q.subject}|||${q.topic}|||${q.question}`;
   }
 
+  function subtopicKey(q) {
+    return `${q.subject}|||${q.topic}|||${q.subtopic}`;
+  }
+
+  function normalizeItem(obj, idx) {
+    if (!obj || typeof obj.question !== "string" || !Array.isArray(obj.options) || obj.options.length < 2) return null;
+    const ans = Number(obj.answer);
+    if (!Number.isInteger(ans) || ans < 0 || ans >= obj.options.length) return null;
+    const diff = ["Easy", "Medium", "Hard"].includes(obj.difficulty) ? obj.difficulty : "Medium";
+    return {
+      id: String(obj.id || `q_${Date.now()}_${idx}`),
+      subject: obj.subject === "Physics" ? "Physics" : "Mathematics",
+      topic: String(obj.topic || "General").trim() || "General",
+      subtopic: obj.subtopic ? String(obj.subtopic).trim() : "",
+      difficulty: diff,
+      question: obj.question.trim(),
+      options: obj.options.slice(0, 4).map(String),
+      answer: ans
+    };
+  }
+
+  function rebuildSubtopicGroups() {
+    subtopicGroups.clear();
+    SUBTOPIC_BANK.forEach((q) => {
+      const key = subtopicKey(q);
+      if (!subtopicGroups.has(key)) {
+        subtopicGroups.set(key, {
+          key,
+          subject: q.subject,
+          topic: q.topic,
+          subtopic: q.subtopic,
+          items: []
+        });
+      }
+      subtopicGroups.get(key).items.push(q);
+      if (!subtopicCounts.has(key)) {
+        subtopicCounts.set(key, 0);
+      }
+    });
+
+    for (const [key, val] of [...subtopicCounts.entries()]) {
+      const grp = subtopicGroups.get(key);
+      if (!grp) subtopicCounts.delete(key);
+      else if (val > grp.items.length) subtopicCounts.set(key, grp.items.length);
+    }
+  }
+
   function loadBanks() {
     const hiddenSet = new Set(getHiddenBuiltins());
     BUILTIN_BANK = Array.isArray(window.CBNET_DATA)
@@ -52,22 +98,14 @@
       CUSTOM_BANK = [];
     }
     FULL_BANK = [...BUILTIN_BANK, ...CUSTOM_BANK];
-  }
 
-  function normalizeItem(obj, idx) {
-    if (!obj || typeof obj.question !== "string" || !Array.isArray(obj.options) || obj.options.length < 2) return null;
-    const ans = Number(obj.answer);
-    if (!Number.isInteger(ans) || ans < 0 || ans >= obj.options.length) return null;
-    const diff = ["Easy", "Medium", "Hard"].includes(obj.difficulty) ? obj.difficulty : "Medium";
-    return {
-      id: String(obj.id || `q_${Date.now()}_${idx}`),
-      subject: obj.subject === "Physics" ? "Physics" : "Mathematics",
-      topic: String(obj.topic || "General").trim() || "General",
-      difficulty: diff,
-      question: obj.question.trim(),
-      options: obj.options.slice(0, 4).map(String),
-      answer: ans
-    };
+    const rawSub = Array.isArray(window.CBNET_SUBTOPICS)
+      ? window.CBNET_SUBTOPICS
+      : Array.isArray(window.SUBTOPIC_BANK)
+        ? window.SUBTOPIC_BANK
+        : [];
+    SUBTOPIC_BANK = rawSub.map(normalizeItem).filter((q) => q && q.subtopic);
+    rebuildSubtopicGroups();
   }
 
   function saveCustomBank() {
@@ -216,13 +254,155 @@
     $("topicMixTotal").textContent = sum;
   }
 
+  /* ==================== SUBTOPIC MIX BUILDER ==================== */
+  function refreshSubtopicChapterFilter() {
+    const sel = $("subtopicChapterFilter");
+    const subj = $("selectSubject").value;
+    const prev = sel.value;
+
+    const chapterMap = new Map();
+    subtopicGroups.forEach((g) => {
+      if (subj !== "Both" && g.subject !== subj) return;
+      const ck = `${g.subject}|||${g.topic}`;
+      if (!chapterMap.has(ck)) chapterMap.set(ck, { subject: g.subject, topic: g.topic });
+    });
+
+    sel.innerHTML = "";
+    const allOpt = document.createElement("option");
+    allOpt.value = "ALL";
+    allOpt.textContent = "All Chapters";
+    sel.appendChild(allOpt);
+
+    [...chapterMap.values()]
+      .sort((a, b) => a.subject.localeCompare(b.subject) || a.topic.localeCompare(b.topic))
+      .forEach((c) => {
+        const ck = `${c.subject}|||${c.topic}`;
+        const opt = document.createElement("option");
+        opt.value = ck;
+        opt.textContent = subj === "Both" ? `${c.topic} (${c.subject})` : c.topic;
+        sel.appendChild(opt);
+      });
+
+    if ([...sel.options].some((o) => o.value === prev)) sel.value = prev;
+    else sel.value = "ALL";
+
+    renderSubtopicMixList();
+  }
+
+  function getVisibleSubtopicGroups() {
+    const subj = $("selectSubject").value;
+    const chapterFilter = $("subtopicChapterFilter").value;
+    const term = $("subtopicSearch").value.trim().toLowerCase();
+
+    return [...subtopicGroups.values()].filter((g) => {
+      if (subj !== "Both" && g.subject !== subj) return false;
+      if (chapterFilter !== "ALL" && `${g.subject}|||${g.topic}` !== chapterFilter) return false;
+      if (term && !g.subtopic.toLowerCase().includes(term) && !g.topic.toLowerCase().includes(term)) return false;
+      return true;
+    });
+  }
+
+  function updateSubtopicMixTotal() {
+    let sum = 0;
+    subtopicCounts.forEach((val) => {
+      sum += val;
+    });
+    $("subtopicMixTotal").textContent = sum;
+  }
+
+  function renderSubtopicMixList() {
+    const container = $("subtopicMixList");
+    container.textContent = "";
+
+    if (subtopicGroups.size === 0) {
+      const msg = document.createElement("div");
+      msg.className = "small-note";
+      msg.style.padding = "6px 2px";
+      msg.textContent = "No subtopic MCQs loaded yet. Add questions with a \"subtopic\" field in data/subtopics.js.";
+      container.appendChild(msg);
+      updateSubtopicMixTotal();
+      return;
+    }
+
+    const visible = getVisibleSubtopicGroups();
+    if (visible.length === 0) {
+      const msg = document.createElement("div");
+      msg.className = "small-note";
+      msg.style.padding = "6px 2px";
+      msg.textContent = "No subtopics match your current subject, chapter, or search filter.";
+      container.appendChild(msg);
+      updateSubtopicMixTotal();
+      return;
+    }
+
+    const byChapter = new Map();
+    visible.forEach((g) => {
+      const ck = `${g.subject}|||${g.topic}`;
+      if (!byChapter.has(ck)) byChapter.set(ck, { subject: g.subject, topic: g.topic, entries: [] });
+      byChapter.get(ck).entries.push(g);
+    });
+
+    [...byChapter.values()]
+      .sort((a, b) => a.subject.localeCompare(b.subject) || a.topic.localeCompare(b.topic))
+      .forEach((ch) => {
+        const chWrap = document.createElement("div");
+        chWrap.style.marginBottom = "10px";
+
+        const chTotal = ch.entries.reduce((acc, e) => acc + e.items.length, 0);
+        const header = document.createElement("div");
+        header.textContent = `${ch.topic} (${ch.subject} · ${chTotal} available)`;
+        header.style.cssText =
+          "background:#e9f1fc;color:#003399;font-weight:bold;font-size:12px;padding:4px 8px;border:1px solid #c5d6f0;margin-bottom:6px;";
+        chWrap.appendChild(header);
+
+        const grid = document.createElement("div");
+        grid.className = "topic-mix-list";
+
+        ch.entries
+          .sort((a, b) => a.subtopic.localeCompare(b.subtopic))
+          .forEach((g) => {
+            const div = document.createElement("div");
+            div.className = "topic-mix-item";
+
+            const span = document.createElement("span");
+            const strong = document.createElement("strong");
+            strong.textContent = g.subtopic;
+            const small = document.createElement("small");
+            small.textContent = `${g.items.length} available`;
+            span.appendChild(strong);
+            span.appendChild(small);
+
+            const inp = document.createElement("input");
+            inp.type = "number";
+            inp.className = "cbnet-num subtopic-count-input";
+            inp.min = "0";
+            inp.max = String(g.items.length);
+            inp.value = String(subtopicCounts.get(g.key) || 0);
+            inp.addEventListener("input", () => {
+              clampInputEl(inp);
+              subtopicCounts.set(g.key, parseInt(inp.value, 10) || 0);
+              updateSubtopicMixTotal();
+            });
+
+            div.appendChild(span);
+            div.appendChild(inp);
+            grid.appendChild(div);
+          });
+
+        chWrap.appendChild(grid);
+        container.appendChild(chWrap);
+      });
+
+    updateSubtopicMixTotal();
+  }
+
   function refreshBankNote() {
     $("totalBankCount").textContent = FULL_BANK.length;
+    $("subtopicBankCount").textContent = SUBTOPIC_BANK.length;
     const metas = Array.isArray(window.CBNET_FILES_META) ? window.CBNET_FILES_META : [];
     const parts = metas.map((m) => `${m.count} ${m.label}`);
     if (CUSTOM_BANK.length) parts.push(`${CUSTOM_BANK.length} browser-imported`);
-    const summary = parts.length ? parts.join(" + ") : "No data files loaded";
-    
+    if (SUBTOPIC_BANK.length) parts.push(`${SUBTOPIC_BANK.length} subtopic-tagged`);
   }
 
   function refreshHeaderSubject(subjText) {
@@ -233,16 +413,25 @@
     loadBanks();
     refreshBankNote();
     refreshTopicDropdown();
+    refreshSubtopicChapterFilter();
     const subj = $("selectSubject").value;
     refreshHeaderSubject(subj === "Mathematics" ? "Mathematics" : "Physics");
   }
 
   /* ==================== EXAM LAUNCH ==================== */
   function buildExamQuestions() {
+    const useSubtopicMix = $("toggleSubtopicMix").checked;
     const useTopicMix = $("toggleTopicMix").checked;
     let selected = [];
 
-    if (useTopicMix) {
+    if (useSubtopicMix) {
+      subtopicCounts.forEach((cnt, key) => {
+        if (cnt <= 0) return;
+        const grp = subtopicGroups.get(key);
+        if (!grp) return;
+        selected.push(...shuffle(grp.items).slice(0, cnt));
+      });
+    } else if (useTopicMix) {
       document.querySelectorAll(".topic-count-input").forEach((inp) => {
         const cnt = parseInt(inp.value, 10) || 0;
         if (cnt <= 0) return;
@@ -413,7 +602,8 @@
 
     refreshHeaderSubject(q.subject);
     $("examQNum").textContent = `${idx + 1} of ${exam.questions.length}`;
-    $("badgeTopic").textContent = `${q.topic} (${q.difficulty})`;
+    const topicLabel = q.subtopic ? `${q.topic} — ${q.subtopic}` : q.topic;
+    $("badgeTopic").textContent = `${topicLabel} (${q.difficulty})`;
     $("examQuestionText").textContent = q.question;
 
     const isSavedClean = st.savedAnswer !== null && st.selectedOption === st.savedAnswer;
@@ -636,8 +826,9 @@
       const isReview = st.savedAnswer !== null && st.selectedOption === st.savedAnswer && st.markedForReview;
       if (isReview) marked++;
 
-      const key = `${q.subject}|||${q.topic}`;
-      if (!breakdown[key]) breakdown[key] = { subject: q.subject, topic: q.topic, total: 0, correct: 0, wrong: 0, unanswered: 0 };
+      const labelTopic = q.subtopic ? `${q.topic} — ${q.subtopic}` : q.topic;
+      const key = `${q.subject}|||${labelTopic}`;
+      if (!breakdown[key]) breakdown[key] = { subject: q.subject, topic: labelTopic, total: 0, correct: 0, wrong: 0, unanswered: 0 };
       breakdown[key].total++;
 
       if (gradedAns === null) { unanswered++; breakdown[key].unanswered++; }
@@ -697,12 +888,13 @@
       if (filter === "unanswered" && status !== "unanswered") return;
 
       shown++;
+      const labelTopic = q.subtopic ? `${q.topic} — ${q.subtopic}` : q.topic;
       const div = document.createElement("div");
       div.className = `res-review-item ${status === "correct" ? "ok" : status === "wrong" ? "bad" : "skip"}`;
       div.innerHTML = `
         <div class="res-q-meta">
           <strong>Q${i + 1}</strong>
-          <span>${escapeHtml(q.subject)} &middot; ${escapeHtml(q.topic)} (${q.difficulty})</span>
+          <span>${escapeHtml(q.subject)} &middot; ${escapeHtml(labelTopic)} (${q.difficulty})</span>
           ${isReview ? '<span class="badge-review" style="margin:0;">MARKED FOR REVIEW</span>' : ""}
         </div>
         <div class="res-q-text">${escapeHtml(q.question)}</div>
@@ -717,8 +909,7 @@
     if (!shown) container.innerHTML = `<p class="small-note">No questions match this filter.</p>`;
   }
 
-  /* ==================== MODALS & ADMIN ==================== */
-/* ==================== MODALS & SETTINGS ==================== */
+  /* ==================== MODALS & SETTINGS ==================== */
   function openModal(id) { $(id).classList.remove("hidden"); }
   function closeModal(id) { $(id).classList.add("hidden"); }
 
@@ -741,6 +932,7 @@
         id: raw.id || `imp_${Date.now()}_${idx}`,
         subject: raw.subject === "Physics" || raw.subject === "Mathematics" ? raw.subject : defSubj,
         topic: raw.topic || defTopic,
+        subtopic: raw.subtopic ? String(raw.subtopic).trim() : "",
         difficulty: ["Easy", "Medium", "Hard"].includes(raw.difficulty) ? raw.difficulty : defDiff,
         question: raw.question,
         options: raw.options,
@@ -777,7 +969,7 @@
     URL.revokeObjectURL(url);
   }
 
-function renderManageSummary() {
+  function renderManageSummary() {
     const prevFilterEl = $("manageFilter");
     const prevFilter = prevFilterEl ? prevFilterEl.value : "";
     const prevWrap = $("manageListWrap");
@@ -795,13 +987,12 @@ function renderManageSummary() {
 
     const hiddenCount = getHiddenBuiltins().length;
 
-    let html = `<p class="small-note"><strong>Built-in (data/*.js):</strong> ${BUILTIN_BANK.length} MCQs &nbsp;|&nbsp; <strong>Browser-Imported (localStorage):</strong> ${CUSTOM_BANK.length} MCQs &nbsp;|&nbsp; <strong>Total:</strong> ${FULL_BANK.length}`;
+    let html = `<p class="small-note"><strong>Built-in (data/*.js):</strong> ${BUILTIN_BANK.length} MCQs &nbsp;|&nbsp; <strong>Browser-Imported (localStorage):</strong> ${CUSTOM_BANK.length} MCQs &nbsp;|&nbsp; <strong>Subtopic Script:</strong> ${SUBTOPIC_BANK.length} MCQs &nbsp;|&nbsp; <strong>Main Total:</strong> ${FULL_BANK.length}`;
     if (hiddenCount > 0) {
       html += ` &nbsp;|&nbsp; <strong>Hidden Built-ins:</strong> ${hiddenCount} <button type="button" id="btnRestoreHidden" class="bevel-btn" style="padding:1px 6px; font-size:11px; margin-left:4px;">Restore</button>`;
     }
     html += `</p>`;
 
-    // Read-only topic counts (no delete button on topics)
     html += `<table class="cbnet-table"><thead><tr><th>Subject</th><th>Topic</th><th>Easy</th><th>Medium</th><th>Hard</th><th>Total</th></tr></thead><tbody>`;
     Object.values(counts)
       .sort((a, b) => a.subject.localeCompare(b.subject) || a.topic.localeCompare(b.topic))
@@ -810,7 +1001,6 @@ function renderManageSummary() {
       });
     html += `</tbody></table>`;
 
-    // Individual MCQs — always visible, × button on each question (Custom shown first)
     const allItems = [
       ...CUSTOM_BANK.map((q, cIdx) => ({ q, isCustom: true, cIdx })),
       ...BUILTIN_BANK.map((q) => ({ q, isCustom: false, cIdx: -1 }))
@@ -888,6 +1078,7 @@ function renderManageSummary() {
     $("selectSubject").addEventListener("change", () => {
       refreshHeaderSubject($("selectSubject").value === "Mathematics" ? "Mathematics" : "Physics");
       refreshTopicDropdown();
+      refreshSubtopicChapterFilter();
     });
 
     $("selectTopic").addEventListener("change", refreshDifficultyCounts);
@@ -904,6 +1095,8 @@ function renderManageSummary() {
     $("btnSelectAll").addEventListener("click", () => {
       $("toggleTopicMix").checked = false;
       $("topicMixPanel").classList.add("hidden");
+      $("toggleSubtopicMix").checked = false;
+      $("subtopicMixPanel").classList.add("hidden");
       const pool = getFilteredPoolForMenu();
       $("countEasy").value = pool.filter((q) => q.difficulty === "Easy").length;
       $("countMedium").value = pool.filter((q) => q.difficulty === "Medium").length;
@@ -914,6 +1107,8 @@ function renderManageSummary() {
     $("btnQuick25").addEventListener("click", () => {
       $("toggleTopicMix").checked = false;
       $("topicMixPanel").classList.add("hidden");
+      $("toggleSubtopicMix").checked = false;
+      $("subtopicMixPanel").classList.add("hidden");
       const pool = getFilteredPoolForMenu();
       $("countEasy").value = Math.min(10, pool.filter((q) => q.difficulty === "Easy").length);
       $("countMedium").value = Math.min(10, pool.filter((q) => q.difficulty === "Medium").length);
@@ -921,7 +1116,12 @@ function renderManageSummary() {
       updateSelectedTotal();
     });
 
+    /* Topic Mix Toggle & Buttons */
     $("toggleTopicMix").addEventListener("change", (e) => {
+      if (e.target.checked) {
+        $("toggleSubtopicMix").checked = false;
+        $("subtopicMixPanel").classList.add("hidden");
+      }
       $("topicMixPanel").classList.toggle("hidden", !e.target.checked);
       if (e.target.checked) renderTopicMixList();
     });
@@ -937,6 +1137,36 @@ function renderManageSummary() {
     $("btnTopicMax").addEventListener("click", () => {
       document.querySelectorAll(".topic-count-input").forEach((el) => (el.value = el.max));
       updateTopicMixTotal();
+    });
+
+    /* Subtopic Mix Toggle, Filters & Buttons */
+    $("toggleSubtopicMix").addEventListener("change", (e) => {
+      if (e.target.checked) {
+        $("toggleTopicMix").checked = false;
+        $("topicMixPanel").classList.add("hidden");
+      }
+      $("subtopicMixPanel").classList.toggle("hidden", !e.target.checked);
+      if (e.target.checked) refreshSubtopicChapterFilter();
+    });
+
+    $("subtopicChapterFilter").addEventListener("change", renderSubtopicMixList);
+    $("subtopicSearch").addEventListener("input", renderSubtopicMixList);
+
+    $("btnSubtopicZero").addEventListener("click", () => {
+      subtopicCounts.forEach((_, key) => subtopicCounts.set(key, 0));
+      renderSubtopicMixList();
+    });
+    $("btnSubtopicFive").addEventListener("click", () => {
+      getVisibleSubtopicGroups().forEach((g) => {
+        subtopicCounts.set(g.key, Math.min(5, g.items.length));
+      });
+      renderSubtopicMixList();
+    });
+    $("btnSubtopicMax").addEventListener("click", () => {
+      getVisibleSubtopicGroups().forEach((g) => {
+        subtopicCounts.set(g.key, g.items.length);
+      });
+      renderSubtopicMixList();
     });
 
     $("btnStart").addEventListener("click", startExam);
@@ -973,12 +1203,10 @@ function renderManageSummary() {
       if (exam && $("viewExam").classList.contains("active") && !confirm("Leave the active test and return to Main Menu?")) return;
       stopTimers(); exam = null; initMenu(); showView("viewMenu");
     });
-   $("linkAdmin").addEventListener("click", (e) => { e.preventDefault(); openAdminModal(); });
+    $("linkAdmin").addEventListener("click", (e) => { e.preventDefault(); openAdminModal(); });
 
-   document.querySelectorAll("[data-close]").forEach((btn) => btn.addEventListener("click", () => closeModal(btn.dataset.close)));
+    document.querySelectorAll("[data-close]").forEach((btn) => btn.addEventListener("click", () => closeModal(btn.dataset.close)));
     document.querySelectorAll(".modal-overlay").forEach((ov) => ov.addEventListener("click", (e) => { if (e.target === ov) ov.classList.add("hidden"); }));
-
- 
 
     document.querySelectorAll(".tab-btn").forEach((tb) => {
       tb.addEventListener("click", () => {
